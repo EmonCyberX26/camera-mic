@@ -1,0 +1,208 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Camera & Microphone Access</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 25px;
+    background: #101827;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+    background: #1e293b;
+    padding: 25px;
+    border-radius: 15px;
+}
+
+h1 {
+    color: #38bdf8;
+}
+
+video {
+    width: 100%;
+    background: black;
+    border-radius: 12px;
+    margin-top: 15px;
+}
+
+button {
+    padding: 13px 20px;
+    margin: 8px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #0284c7;
+    color: white;
+    font-size: 15px;
+}
+
+.stop {
+    background: #dc2626;
+}
+
+#status {
+    color: #38bdf8;
+    margin: 18px;
+}
+
+#micLevel {
+    color: #4ade80;
+    font-size: 18px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Camera & Microphone</h1>
+
+<p>Personal Device Access Test</p>
+
+<video id="camera" autoplay playsinline muted></video>
+
+<p id="status">Camera and Microphone are OFF</p>
+
+<p id="micLevel">Microphone Level: 0</p>
+
+<button onclick="startCamera()">Start Camera</button>
+
+<button onclick="startMicrophone()">Start Microphone</button>
+
+<button class="stop" onclick="stopAll()">Stop All</button>
+
+<p>
+Your browser will ask for permission before accessing
+your camera or microphone.
+</p>
+
+</div>
+
+<script>
+
+let cameraStream = null;
+let micStream = null;
+let audioContext = null;
+let animation = null;
+
+async function startCamera() {
+
+    try {
+
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+        });
+
+        document.getElementById("camera").srcObject = cameraStream;
+
+        document.getElementById("status").textContent =
+        "Camera is ON";
+
+    } catch (error) {
+
+        alert("Camera access denied or unavailable: " + error.message);
+
+    }
+}
+
+async function startMicrophone() {
+
+    try {
+
+        micStream = await navigator.mediaDevices.getUserMedia({
+            video: false,
+            audio: true
+        });
+
+        audioContext = new AudioContext();
+
+        const source = audioContext.createMediaStreamSource(micStream);
+
+        const analyser = audioContext.createAnalyser();
+
+        source.connect(analyser);
+
+        const data = new Uint8Array(analyser.fftSize);
+
+        function checkSound() {
+
+            analyser.getByteTimeDomainData(data);
+
+            let sum = 0;
+
+            for (let value of data) {
+                let v = (value - 128) / 128;
+                sum += v * v;
+            }
+
+            let level = Math.sqrt(sum / data.length);
+
+            document.getElementById("micLevel").textContent =
+            "Microphone Level: " + Math.round(level * 100);
+
+            animation = requestAnimationFrame(checkSound);
+        }
+
+        checkSound();
+
+    } catch (error) {
+
+        alert("Microphone access denied or unavailable: " + error.message);
+
+    }
+}
+
+async function stopAll() {
+
+    if (animation) {
+        cancelAnimationFrame(animation);
+        animation = null;
+    }
+
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+    }
+
+    if (micStream) {
+        micStream.getTracks().forEach(track => track.stop());
+        micStream = null;
+    }
+
+    if (audioContext) {
+        await audioContext.close();
+        audioContext = null;
+    }
+
+    document.getElementById("camera").srcObject = null;
+
+    document.getElementById("status").textContent =
+    "Camera and Microphone are OFF";
+
+    document.getElementById("micLevel").textContent =
+    "Microphone Level: 0";
+
+}
+
+</script>
+
+</body>
+</html>
+s
